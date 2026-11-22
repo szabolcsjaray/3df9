@@ -86,7 +86,7 @@ function calculateBoosterZ(launch, booster) {
     let allBoostersNum = mSplit.boosterHeights.length;
     let boosterNum = mSplit.getBoosterOrder(booster);
     let z = BASE_Z - (Z_GAP * (boosterNum - (allBoostersNum/2)));
-    console.log(" Z calc: " + allBoostersNum + " -> " + boosterNum + ". Z: " + z);
+    //console.log(" Z calc: " + allBoostersNum + " -> " + boosterNum + ". Z: " + z);
     return z;
 }
 
@@ -94,7 +94,7 @@ function calculateBoosterZAtMSplit(mSplit, booster) {
     let allBoostersNum = mSplit.boosterHeights.length;
     let boosterNum = mSplit.getBoosterOrder(booster);
     let z = BASE_Z - (Z_GAP * (boosterNum - (allBoostersNum/2)));
-    console.log(" Z calc: " + allBoostersNum + " -> " + boosterNum + ". Z: " + z);
+    //console.log(" Z calc: " + allBoostersNum + " -> " + boosterNum + ". Z: " + z);
     return z;
 }
 
@@ -226,7 +226,7 @@ function drawMountainSlopeLines(lines, materialSlope) {
 }
 
 
-
+// not used
 function drawBoosterLinesSimple(booster, lines, materialLaunch) {
     let coverLinePoints = [];
     let boosterMaterial = new THREE.LineBasicMaterial( { color: 0x30f0ff} );

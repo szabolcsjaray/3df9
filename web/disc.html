@@ -15,7 +15,11 @@
 
     body {
       overflow: hidden;
-      background: #10151c;
+      background-color: #10151c;
+      background-image: url("pics/nasa-art002e009301~large.jpg");
+      background-repeat: no-repeat;
+      background-position: left top;
+      background-size: cover;
       color: #e8edf2;
       font: 16px/1.5 system-ui, sans-serif;
     }
@@ -30,7 +34,6 @@
       position: fixed;
       top: 24px;
       left: 28px;
-      pointer-events: none;
     }
 
     .caption h1 {
@@ -49,35 +52,147 @@
 </head>
 <body>
   <header class="caption">
-    <h1>Three.js Disc</h1>
-    <p>A rotating mesh built from concentric circles</p>
+    <h1 onclick="startAnimation();">Solar sail cargo ship</h1>
+    <p>@JaraySzabolcs</p>
+    <p>Image: NASA, Artemis II</p>
   </header>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r122/three.min.js"></script>
   <script>
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x10151c);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.1));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    keyLight.position.set(-6, 7, 2);
+    scene.add(keyLight);
 
     const discRadius = 1.7;
-    const sphereRadius = discRadius * 2;
+    const discDiameter = discRadius * 2;
+    const sphereRadius = discDiameter;
     const camera = new THREE.PerspectiveCamera(
       42,
       window.innerWidth / window.innerHeight,
-      0.1,
+      0.01,
       100
     );
-    camera.position.set(4.2, sphereRadius + 3, 5.2);
-    camera.lookAt(0, sphereRadius, 0);
+    const finalCameraPosition = new THREE.Vector3(8.4, 6, 10.4);
+    const finalCameraTarget = new THREE.Vector3(0, 0, 0);
+    camera.position.copy(finalCameraPosition);
+    camera.lookAt(finalCameraTarget);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setClearColor(0x10151c, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputEncoding = THREE.sRGBEncoding;
     document.body.appendChild(renderer.domElement);
 
+    const assembly = new THREE.Group();
+    assembly.rotation.z = -Math.PI / 2;
+    scene.add(assembly);
+
     const disc = new THREE.Group();
     disc.position.set(0, sphereRadius, 0);
-    scene.add(disc);
+    assembly.add(disc);
+
+    const cylinderRadius = discDiameter / 100;
+    const cylinderHeight = discDiameter / 50;
+    const cylinder = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylinderRadius, cylinderRadius, cylinderHeight, 24),
+      new THREE.MeshPhongMaterial({
+        color: 0x808080,
+        specular: 0xffffff,
+        shininess: 80
+      })
+    );
+    cylinder.position.set(0, disc.position.y - 2 * discDiameter, 0);
+    assembly.add(cylinder);
+
+    const cylinderDiameter = cylinderRadius * 2;
+    const engineBellMinRadius = cylinderDiameter / 20;
+    const engineBellMaxRadius = cylinderDiameter / 8;
+    const engineBellHeight = cylinderHeight / 2;
+    const engineBell = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        engineBellMinRadius,
+        engineBellMaxRadius,
+        engineBellHeight,
+        24,
+        1,
+        true
+      ),
+      new THREE.MeshPhongMaterial({
+        color: 0x3a3a3a,
+        specular: 0x777777,
+        shininess: 60,
+        side: THREE.DoubleSide
+      })
+    );
+    engineBell.position.set(
+      0,
+      cylinder.position.y - cylinderHeight / 2 - engineBellHeight / 2,
+      0
+    );
+    assembly.add(engineBell);
+
+    const solarPanelLength = cylinderHeight;
+    const solarPanelWidth = cylinderHeight / 2;
+    const solarPanelThickness = cylinderHeight / 100;
+    const solarPanelGap = cylinderHeight / 8;
+    const solarPanelOffset = cylinderRadius + solarPanelGap + solarPanelLength / 2;
+    const solarPanelGeometry = new THREE.BoxGeometry(
+      solarPanelLength,
+      solarPanelThickness,
+      solarPanelWidth
+    );
+    const solarPanelMaterial = new THREE.MeshPhongMaterial({
+      color: 0x0b2b61,
+      specular: 0x8caedb,
+      shininess: 120
+    });
+    const panelSupportPositions = new Float32Array(2 * 2 * 3);
+
+    for (let panel = 0; panel < 2; panel++) {
+      const side = panel === 0 ? -1 : 1;
+      const solarPanel = new THREE.Mesh(solarPanelGeometry, solarPanelMaterial);
+      solarPanel.position.set(side * solarPanelOffset, cylinder.position.y, 0);
+      assembly.add(solarPanel);
+
+      const offset = panel * 6;
+      panelSupportPositions[offset] = side * cylinderRadius;
+      panelSupportPositions[offset + 1] = cylinder.position.y;
+      panelSupportPositions[offset + 3] = side * (
+        solarPanelOffset - solarPanelLength / 2
+      );
+      panelSupportPositions[offset + 4] = cylinder.position.y;
+    }
+
+    const panelSupportGeometry = new THREE.BufferGeometry();
+    panelSupportGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(panelSupportPositions, 3)
+    );
+    assembly.add(new THREE.LineSegments(
+      panelSupportGeometry,
+      new THREE.LineBasicMaterial({ color: 0x9ab3d2 })
+    ));
+
+    const cameraDirection = finalCameraPosition.clone()
+      .sub(finalCameraTarget)
+      .normalize();
+    const projectedCylinderHeight = cylinderHeight * Math.sqrt(
+      1 - cameraDirection.y * cameraDirection.y
+    );
+    const startingCameraDistance = projectedCylinderHeight
+      / (2 * Math.tan(camera.fov * Math.PI / 360));
+    assembly.updateMatrixWorld(true);
+    const startingCameraTarget = assembly.localToWorld(cylinder.position.clone());
+    const startingCameraPosition = startingCameraTarget.clone()
+      .addScaledVector(cameraDirection, startingCameraDistance);
+    const animatedCameraTarget = new THREE.Vector3();
+    var cameraAnimationStart = performance.now();
+    const cameraAnimationDuration = 5000;
+    camera.position.copy(startingCameraPosition);
+    camera.lookAt(startingCameraTarget);
 
     const circleSegments = 96;
     const concentricCircles = 24;
@@ -156,12 +271,44 @@
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
+    geometry.computeVertexNormals();
 
-    const discFrames = new THREE.LineSegments(
-      new THREE.WireframeGeometry(geometry),
-      new THREE.LineBasicMaterial({ color: 0x7bc2dd })
+    const discSurface = new THREE.Mesh(
+      geometry,
+      new THREE.MeshPhongMaterial({
+        color: 0xc0c0c0,
+        specular: 0xffffff,
+        shininess: 75,
+        side: THREE.DoubleSide
+      })
     );
-    disc.add(discFrames)
+    disc.add(discSurface);
+
+    const connectionCount = 8;
+    const connectionPositions = new Float32Array(connectionCount * 2 * 3);
+    const connectionGeometry = new THREE.BufferGeometry();
+    connectionGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(connectionPositions, 3)
+    );
+    const discEdgeHeight = Math.sqrt(
+      sphereRadius * sphereRadius - discRadius * discRadius
+    ) - sphereRadius;
+    const cylinderTop = cylinder.position.y + cylinderHeight / 2;
+    for (let connection = 0; connection < connectionCount; connection++) {
+      const angle = 2 * Math.PI * connection / connectionCount;
+      const offset = connection * 6;
+      connectionPositions[offset + 1] = cylinderTop;
+      connectionPositions[offset + 3] = discRadius * Math.cos(angle);
+      connectionPositions[offset + 4] = disc.position.y + discEdgeHeight;
+      connectionPositions[offset + 5] = discRadius * Math.sin(angle);
+    }
+    connectionGeometry.attributes.position.needsUpdate = true;
+    const connections = new THREE.LineSegments(
+      connectionGeometry,
+      new THREE.LineBasicMaterial({ color: 0xffb86b })
+    );
+    assembly.add(connections);
 
     function resize() {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -173,12 +320,38 @@
 
     function animate() {
       requestAnimationFrame(animate);
-      disc.rotation.x = Math.PI / 2;
-      disc.rotation.z += -0.01;
+      const progress = Math.min(
+        (performance.now() - cameraAnimationStart) / cameraAnimationDuration,
+        1
+      );
+      const easedProgress = progress * progress * progress
+        * (progress * (progress * 6 - 15) + 10);
+      camera.position.lerpVectors(
+        startingCameraPosition,
+        finalCameraPosition,
+        easedProgress
+      );
+      animatedCameraTarget.lerpVectors(
+        startingCameraTarget,
+        finalCameraTarget,
+        easedProgress
+      );
+      camera.lookAt(animatedCameraTarget);
+
+      assembly.rotation.x += -0.01;
+
       renderer.render(scene, camera);
     }
 
-    animate();
+    function startAnimation() {
+      cameraAnimationStart = performance.now();
+      camera.position.copy(startingCameraPosition);
+      camera.lookAt(startingCameraTarget);
+      assembly.rotation.x = -Math.PI / 2;
+      requestAnimationFrame(animate);
+    }
+
+    //animate();
   </script>
 </body>
 </html>

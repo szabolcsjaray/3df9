@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Three.js Disc</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      overflow: hidden;
+      background: #10151c;
+      color: #e8edf2;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .caption {
+      position: fixed;
+      top: 24px;
+      left: 28px;
+      pointer-events: none;
+    }
+
+    .caption h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .caption p {
+      margin: 4px 0 0;
+      color: #9ba9b8;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="caption">
+    <h1>Three.js Disc</h1>
+    <p>A rotating mesh built from concentric circles</p>
+  </header>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r122/three.min.js"></script>
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x10151c);
+
+    const discRadius = 1.7;
+    const sphereRadius = discRadius * 2;
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+    camera.position.set(4.2, sphereRadius + 3, 5.2);
+    camera.lookAt(0, sphereRadius, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    document.body.appendChild(renderer.domElement);
+
+    const disc = new THREE.Group();
+    disc.position.set(0, sphereRadius, 0);
+    scene.add(disc);
+
+    const circleSegments = 96;
+    const concentricCircles = 24;
+    const positions = [0, 0, 0];
+    const indices = [];
+    const rings = [];
+
+    for (let circle = 1; circle <= concentricCircles; circle++) {
+      const radius = discRadius * circle / concentricCircles;
+      const segments = Math.max(
+        8,
+        Math.ceil(circleSegments * circle / concentricCircles)
+      );
+      const start = positions.length / 3;
+
+      for (let segment = 0; segment < segments; segment++) {
+        const angle = 2 * Math.PI * segment / segments;
+        const x = radius * Math.cos(angle);
+        const z = radius * Math.sin(angle);
+        const height = Math.sqrt(
+          sphereRadius * sphereRadius - x * x - z * z
+        );
+        positions.push(
+          x,
+          height - sphereRadius,
+          z
+        );
+      }
+
+      rings.push({ start, segments });
+    }
+
+    for (let segment = 0; segment < rings[0].segments; segment++) {
+      const current = rings[0].start + segment;
+      const next = rings[0].start + (segment + 1) % rings[0].segments;
+      indices.push(0, next, current);
+    }
+
+    for (let circle = 1; circle < rings.length; circle++) {
+      const inner = rings[circle - 1];
+      const outer = rings[circle];
+      let innerSegment = 0;
+      let outerSegment = 0;
+
+      while (innerSegment < inner.segments || outerSegment < outer.segments) {
+        const innerNextAngle = innerSegment < inner.segments
+          ? (innerSegment + 1) / inner.segments
+          : Infinity;
+        const outerNextAngle = outerSegment < outer.segments
+          ? (outerSegment + 1) / outer.segments
+          : Infinity;
+        const innerCurrent = inner.start + innerSegment % inner.segments;
+        const outerCurrent = outer.start + outerSegment % outer.segments;
+
+        if (Math.abs(innerNextAngle - outerNextAngle) < 1e-10) {
+          const innerNext = inner.start + (innerSegment + 1) % inner.segments;
+          const outerNext = outer.start + (outerSegment + 1) % outer.segments;
+          indices.push(
+            innerCurrent, innerNext, outerCurrent,
+            innerNext, outerNext, outerCurrent
+          );
+          innerSegment++;
+          outerSegment++;
+        } else if (innerNextAngle < outerNextAngle) {
+          const innerNext = inner.start + (innerSegment + 1) % inner.segments;
+          indices.push(innerCurrent, innerNext, outerCurrent);
+          innerSegment++;
+        } else {
+          const outerNext = outer.start + (outerSegment + 1) % outer.segments;
+          indices.push(innerCurrent, outerNext, outerCurrent);
+          outerSegment++;
+        }
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+
+    const discFrames = new THREE.LineSegments(
+      new THREE.WireframeGeometry(geometry),
+      new THREE.LineBasicMaterial({ color: 0x7bc2dd })
+    );
+    disc.add(discFrames)
+
+    function resize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    window.addEventListener("resize", resize);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      disc.rotation.x = Math.PI / 2;
+      disc.rotation.z += -0.01;
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

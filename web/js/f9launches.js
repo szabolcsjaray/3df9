@@ -520,6 +520,51 @@ function drawBoosterLines() {
     console.log(minLaunch);
 }
 
+function collectBoosterLaunchCoords(launch) {
+    let coords = [];
+    for(let i=0; i < launch.boosterIds.length; i++) {
+        let booster = findBooster(launch.boosterIds[i]);
+        if (booster != null) {
+            let launchNumber = booster.launches.indexOf(launch);
+            let x = calculateX(launch);
+            let y = calculateLaunchY(launchNumber+1);
+            coords.push({x:x, y:y});
+        }
+    }
+    coords.sort(function(a,b) {
+        return a.y - b.y;
+    });
+    return coords;
+}
+
+function drawFalconHeavyGroups() {
+    for(let i=0; i < launches.length; i++) {
+        let launch = launches[i];
+        if (launch.boosterIds.length>1) {
+            if (launch.date.getTime() < startDate.getTime() -   MONTH_EPOCH * 4) {
+                continue;
+            }
+            let boosterLaunchCoords = collectBoosterLaunchCoords(launch);
+
+            // Draw Falcon Heavy group
+            if (boosterLaunchCoords.length > 1) {
+                let lowestCoord = boosterLaunchCoords[0];
+                let highestCoord = boosterLaunchCoords[boosterLaunchCoords.length - 1];
+
+                setColor("white");
+                c.lineWidth = sc(0.7);
+                c.beginPath();
+                c.arc(lowestCoord.x, lowestCoord.y, sc(6), 1 * Math.PI, 2 * Math.PI);
+                c.arc(highestCoord.x, highestCoord.y, sc(6), 0 * Math.PI, 1 * Math.PI);
+
+                c.lineTo(lowestCoord.x - sc(6), lowestCoord.y);
+                
+                c.stroke();
+            }
+        }
+    }
+}
+
 function showFlightData(boosterI, flightJ, x, y) {
     if (mode != LAUNCHES)  {
         return;
@@ -917,6 +962,7 @@ function launchesDiagram() {
     drawTimeLine(startDate);
     drawLaunchNoAxisMarks();
     drawBoosterLines();
+    drawFalconHeavyGroups();
     writeBoosterNames();
     signImage();
     let flightData = el("flightDataPopup");
